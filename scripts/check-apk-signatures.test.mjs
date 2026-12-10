@@ -105,7 +105,7 @@ test('an explicit keystore option cannot silently disable identity verification 
 })
 
 test('APK verification rejects an omitted keystore before looking for apksigner', () => {
-  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./check-apk-signatures.mjs', import.meta.url)), '--apk', 'final.apk'], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./check-apk-signatures.mjs', import.meta.url)), '--apk', 'final.apk'], { encoding: 'utf8', env: { ...process.env, DSH_APK_KEYSTORE: '' } })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /--keystore \(or DSH_APK_KEYSTORE\) is required for APK verification/)
   assert.doesNotMatch(result.stderr, /apksigner not found/)

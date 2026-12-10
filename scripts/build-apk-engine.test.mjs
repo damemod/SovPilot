@@ -648,6 +648,9 @@ test('非法 versionCode 在调用 Gradle 之前被拒', (t) => {
 
 function isolateEngineEnv(t) {
   const keys = [
+    // CI job 级会注入自有发布密钥路径；这批用例钉的是仓库 debug keystore 的默认行为，
+    // 必须隔离该变量，否则 verifyApks 的默认 keystore 会随环境漂移。
+    'DSH_APK_KEYSTORE',
     'DSH_NATIVE_LINUX_LOADER_DIR',
     'DSH_TARGET_ABI',
     'DSH_APK_KEYSTORE_ALIAS',
