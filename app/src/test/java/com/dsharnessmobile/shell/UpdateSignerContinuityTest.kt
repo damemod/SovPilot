@@ -99,11 +99,11 @@ class UpdateSignerContinuityTest {
   }
 
   /**
-   * 签名配置必须保持「单把仓库内置密钥」——这是既定选择，不是待补的缺口。
+   * 签名配置只允许一条接缝：repoDebug 这一个 signingConfig。
    *
-   * 曾经在本 PR 里引入过 `DSH_RELEASE_KEYSTORE` 的 CI secret 接缝，已按仓库所有者裁定撤回：
-   * 开源项目、不上 Google Play，密钥随仓公开是既定选择。这条用例反着钉：
-   * 一旦有人再引入第二把密钥的环境变量接缝，必须判红并回到所有者那边确认。
+   * 发布密钥改由 fork 自有密钥经 GitHub Actions Secrets（KS_*）注入；未配置时整体回退到仓库
+   * 自带 debug keystore，保持本地/其它 CI 原行为。这里钉两件事：release/debug 都只走 repoDebug
+   * （不静默换签）；仓库内置 keystore 始终是回退锚（不得被改写/轮换掉）。
    */
   @Test
   fun signingConfigStaysOnTheSingleRepoKeystore() {
@@ -111,9 +111,9 @@ class UpdateSignerContinuityTest {
     // release 档必须紧接 isMinifyEnabled 之后显式指向 repoDebug（不静默换签、不回落别的档）。
     assertTrue("release 必须显式用仓库内置 repoDebug 密钥（不静默换签）",
       gradle.contains("signingConfig = signingConfigs.getByName(\"repoDebug\")"))
-    assertFalse("不得引入第二把发布密钥的 secret 接缝（密钥随仓公开是既定选择）",
-      gradle.contains("DSH_RELEASE_KEYSTORE"))
+    assertTrue("发布密钥须由唯一 sanctioned 的 KS_* 环境变量接缝注入",
+      gradle.contains("System.getenv(\"KS_STORE_FILE\"))")
     assertTrue("repoDebug 必须仍指向仓库内置 keystore（内容不得被改写/轮换）",
-      gradle.contains("storeFile = rootProject.file(\"keystore/debug.keystore\")"))
+      gradle.contains("rootProject.file(\"keystore/debug.keystore\")"))
   }
 }
