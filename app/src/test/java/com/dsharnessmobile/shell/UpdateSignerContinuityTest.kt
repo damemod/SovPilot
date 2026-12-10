@@ -112,7 +112,7 @@ class UpdateSignerContinuityTest {
     assertTrue("release 必须显式用仓库内置 repoDebug 密钥（不静默换签）",
       gradle.contains("signingConfig = signingConfigs.getByName(\"repoDebug\")"))
     assertTrue("发布密钥须由唯一 sanctioned 的 KS_* 环境变量接缝注入",
-      gradle.contains("System.getenv(\"KS_STORE_FILE\"))")
+      gradle.contains("System.getenv(\"KS_STORE_FILE\")"))
     assertTrue("repoDebug 必须仍指向仓库内置 keystore（内容不得被改写/轮换）",
       gradle.contains("rootProject.file(\"keystore/debug.keystore\")"))
   }
