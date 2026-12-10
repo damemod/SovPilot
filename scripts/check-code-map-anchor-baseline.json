@@ -503,7 +503,7 @@
   ],
   "sourceLines": {
     ".github/workflows/build-apk-source.yml:134": [
-      "if [ ! -d .deploy-tmp/deepseek-harness/.git ]; then"
+      "expected_signing_certificate=$(node scripts/check-apk-signatures.mjs --print-expected-cert)  # 期望指纹唯一真源：scripts/fixtures/apk-expected-cert.sha256（issue #1031）；此处原为硬编码 hex，与锚文件各持一份能独立漂移的真源。经检查器读取还断言「锚 == 不变量常量」，改锚洗白在本步即红"
     ],
     "0.13.7-CERTIFICATION.md:11": [
       "| 统一补丁（vendor） | 通过 | 双 ABI 均 `apply-patches: ALL OK（13/13，mode=check）`（新增 undo-E8；attachment-formats 已退役） |"
@@ -932,7 +932,7 @@
       "@Test"
     ],
     "app/src/test/java/com/dsharnessmobile/shell/CallSiteContractTest.kt:294": [
-      "?: throw AssertionError(\"I-A3：找不到 setHalo 的唯一委托 `internal fun setHalo(h: Halo) = halo.setHalo(h)`\")"
+      "assertTrue(\"I-A3：必须存在 enum class Halo\", enumIdx >= 0)"
     ],
     "app/src/test/java/com/dsharnessmobile/shell/CallSiteContractTest.kt:54": [
       "@Test"
