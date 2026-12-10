@@ -76,6 +76,14 @@ jobs:
     env:
       # build-apk.mjs / build-apk-debug.mjs 依赖本仓库顶层 scripts/plugins/vendor/base。
       DSH_APK_DIR: ${{ github.workspace }}
+      # 自有发布签名：KS_* 供 gradle 选密钥；DSH_APK_KEYSTORE* 供验签门禁读同一把。
+      KS_STORE_FILE: ${{ github.workspace }}/.deploy-tmp/signing/release.jks
+      KS_ALIAS: ${{ secrets.KS_ALIAS }}
+      KS_PASS: ${{ secrets.KS_PASS }}
+      KS_KEY_PASS: ${{ secrets.KS_KEY_PASS }}
+      DSH_APK_KEYSTORE: ${{ github.workspace }}/.deploy-tmp/signing/release.jks
+      DSH_APK_KEYSTORE_ALIAS: ${{ secrets.KS_ALIAS }}
+      DSH_APK_KEYSTORE_PASS: ${{ secrets.KS_PASS }}
     outputs:
       version_name: ${{ steps.build.outputs.version_name }}
       version_code: ${{ steps.build.outputs.version_code }}
@@ -105,6 +113,16 @@ jobs:
           set -euo pipefail
           git lfs install --local
           git lfs pull --include="base/base-usr-arm64.tar.xz,base/base-dsh.tar.xz"
+      - name: 还原自有发布签名 keystore（来自 Secret，不进 git/日志）
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+        run: |
+          set -euo pipefail
+          [ -n "$KS_B64" ] || { echo "::error::KS_B64 secret 缺失，无法用发布密钥签名"; exit 1; }
+          mkdir -p .deploy-tmp/signing
+          printf '%s' "$KS_B64" | base64 --decode > "$KS_STORE_FILE"
+          ls -l "$KS_STORE_FILE"
       - name: 断言底座确实已落地（拒绝 LFS pointer 冒充文件）
         shell: bash
         run: |
@@ -263,9 +281,8 @@ jobs:
           test "$actual" = "$APK_SHA256" || { echo "::error::APK 摘要与构建期声明不一致：$actual vs $APK_SHA256"; exit 1; }
           node scripts/check-native-linux-loader.mjs --apk "$APK" --abi arm64 --require
           node scripts/check-apk-signatures.mjs --self-test
-          # keystore 凭据必须显式声明（issue #1031：门禁不再回落到 androiddebugkey/android）。
-          node scripts/check-apk-signatures.mjs --apk "$APK" --keystore keystore/debug.keystore \
-            --keystore-alias androiddebugkey --keystore-pass android
+          # 凭据与 keystore 路径由 job 级 env 注入（自有发布密钥，来自 Secrets）。
+          node scripts/check-apk-signatures.mjs --apk "$APK"
 
       - name: 上传调试包产物
         uses: actions/upload-artifact@v4

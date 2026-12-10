@@ -119,15 +119,25 @@ android {
   }
 
   signingConfigs {
-    // Fixed debug signing from the repo keystore: CI and local builds must produce
-    // byte-compatible signatures, otherwise users cannot install over previous
-    // releases (INSTALL_FAILED_UPDATE_INCOMPATIBLE). AGP's default debug keystore
-    // lookup (~/.android/debug.keystore) is unreliable on CI runners, so pin it.
+    // fork 自有发布签名：优先从环境变量读密钥（云端 CI 由 GitHub Actions Secrets 注入，
+    // 密钥不进仓库）。四个变量任一缺失即整体回退到仓库自带 debug keystore，
+    // 让未配置 Secrets 的本地/其它 CI 构建保持原行为，不因本次迁移变红。
+    //
+    // KS_B64 为 keystore 的 base64，CI 在打包前还原到 KS_STORE_FILE 指定的路径。
+    // 注意：签名身份变更（公开 debug -> 自有密钥）后旧包无法覆盖安装，首次须卸载。
+    val releaseStoreFile = System.getenv("KS_STORE_FILE")
+    val releaseStorePass = System.getenv("KS_PASS")
+    val releaseKeyAlias = System.getenv("KS_ALIAS")
+    val releaseKeyPass = System.getenv("KS_KEY_PASS")
+    val useReleaseKey = !releaseStoreFile.isNullOrBlank() && !releaseStorePass.isNullOrBlank() &&
+      !releaseKeyAlias.isNullOrBlank() && !releaseKeyPass.isNullOrBlank() &&
+      rootProject.file(releaseStoreFile).exists()
+
     create("repoDebug") {
-      storeFile = rootProject.file("keystore/debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
+      storeFile = if (useReleaseKey) rootProject.file(releaseStoreFile) else rootProject.file("keystore/debug.keystore")
+      storePassword = if (useReleaseKey) releaseStorePass else "android"
+      keyAlias = if (useReleaseKey) releaseKeyAlias else "androiddebugkey"
+      keyPassword = if (useReleaseKey) releaseKeyPass else "android"
       // Keep the project signing policy explicit; the final-artifact gate verifies these schemes in every APK.
       enableV1Signing = true
       enableV2Signing = true

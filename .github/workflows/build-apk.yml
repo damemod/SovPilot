@@ -46,6 +46,9 @@ jobs:
   source-audit:
     if: ${{ inputs.source_audit }}
     uses: ./.github/workflows/build-apk-source.yml
+    # 复用链也要用自有发布密钥签名并通过同一指纹门禁；inherit 把调用方的 KS_* Secrets
+    # 传给被调 workflow（被调方在 on.workflow_call.secrets 中显式声明）。
+    secrets: inherit
 
   build:
     if: ${{ !inputs.source_audit }}
@@ -60,6 +63,15 @@ jobs:
     env:
       # build-apk.mjs 依赖本仓库顶层 scripts/plugins/vendor/base；apk 仓库 = $GITHUB_WORKSPACE
       DSH_APK_DIR: ${{ github.workspace }}
+      # 自有发布签名：KS_* 供 app/build.gradle.kts 选密钥；DSH_APK_KEYSTORE* 供验签门禁读同一把。
+      # 值来自仓库 Secrets，GitHub 自动打码；keystore 由下方 step 还原到 .deploy-tmp/signing。
+      KS_STORE_FILE: ${{ github.workspace }}/.deploy-tmp/signing/release.jks
+      KS_ALIAS: ${{ secrets.KS_ALIAS }}
+      KS_PASS: ${{ secrets.KS_PASS }}
+      KS_KEY_PASS: ${{ secrets.KS_KEY_PASS }}
+      DSH_APK_KEYSTORE: ${{ github.workspace }}/.deploy-tmp/signing/release.jks
+      DSH_APK_KEYSTORE_ALIAS: ${{ secrets.KS_ALIAS }}
+      DSH_APK_KEYSTORE_PASS: ${{ secrets.KS_PASS }}
     steps:
       # 每个 ABI job 只需要本 ABI 的 base-usr 与共用 base-dsh；先缓存，未命中才按路径拉取。
       # checkout 的 lfs:true 是按 ref fetch，不能从 fetch-depth:0 推断它会下载历史全部 LFS。
@@ -84,6 +96,16 @@ jobs:
           set -euo pipefail
           git lfs install --local
           git lfs pull --include="base/base-usr-${ABI}.tar.xz,base/base-dsh.tar.xz"
+      - name: 还原自有发布签名 keystore（来自 Secret，不进 git/日志）
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+        run: |
+          set -euo pipefail
+          [ -n "$KS_B64" ] || { echo "::error::KS_B64 secret 缺失，无法用发布密钥签名"; exit 1; }
+          mkdir -p .deploy-tmp/signing
+          printf '%s' "$KS_B64" | base64 --decode > "$KS_STORE_FILE"
+          ls -l "$KS_STORE_FILE"
       - name: 断言底座确实已落地（拒绝 LFS pointer 冒充文件）
         shell: bash
         env:
@@ -193,10 +215,8 @@ jobs:
           node scripts/check-apk-signatures.mjs --self-test
           mapfile -t apks < <(find out -type f -name '*.apk' | sort)
           [ "${#apks[@]}" -eq 1 ] || { echo "::error::当前 ABI 产物数不是 1: ${#apks[@]}"; exit 1; }
-          # keystore 凭据必须显式声明（issue #1031）：门禁不再回落到 androiddebugkey/android。
-          # 这里是仓库那份 keystore/debug.keystore 的公开凭据，与 app/build.gradle.kts 的 repoDebug 同源。
-          node scripts/check-apk-signatures.mjs --apk "${apks[0]}" --keystore keystore/debug.keystore \
-            --keystore-alias androiddebugkey --keystore-pass android
+          # 凭据与 keystore 路径由 job 级 env 注入（自有发布密钥，来自 Secrets），门禁不再用公开 debug 凭据。
+          node scripts/check-apk-signatures.mjs --apk "${apks[0]}"
 
       - name: 上传 APK 产物（本地下载 debug；不出 Release）
         uses: actions/upload-artifact@v4

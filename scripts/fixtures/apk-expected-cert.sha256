@@ -17,5 +17,10 @@
 #   - 真要换发布密钥，必须同时改脚本里的 PINNED_EXPECTED_CERT_SHA256 并附已发布资产的
 #     迁移证据 —— 那是一次单独的、需要评审的发布决策，不属于任何构建修复。
 #
+# 迁移记录（fork 自有发布密钥）：本 fork 从公开 debug keystore 迁移到自有发布密钥，
+#   新指纹 c7ff6897…aa83c5 已由 C:\work\dsh-release.jks 的证书 DER 一手算出并核对；
+#   alias=dsh-release，密钥经 GitHub Actions Secrets 注入，不进仓库。因签名身份变更，
+#   旧包无法覆盖安装，首次须卸载旧包。迁移与三处 pin 同步更新属同一次发布决策。
+#
 # 格式：恰好一行，小写十六进制 64 位（# 开头的行是注释，空行忽略）。
-1dde9d980f62b715f29c20b421063f1d3d796085adf7de7e9907dd16d845bcbd
+c7ff6897edb675c4f8e192ea861bef530427b4a3986b6848aa68a2536caa83c5

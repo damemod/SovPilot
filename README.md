@@ -5,10 +5,8 @@
 [English README](README.en.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/kelai141/dsh-mobile-apk)](https://github.com/kelai141/dsh-mobile-apk/releases/latest)
+[![Release](https://img.shields.io/github/v/release/damemod/SovPilot)](https://github.com/damemod/SovPilot/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
-[![QQ群](https://img.shields.io/badge/QQ群-dsh--mobile用户群-12B7F5?logo=tencentqq)](https://qun.qq.com/universal-share/share?ac=1&authKey=C2NW5eWXsV%2FYu5DEkV9Ac%2FqYcXhGCY8C3Lga40KNCfE4AOjzlSeAaRGvWZqc3ADV&busi_data=eyJncm91cENvZGUiOiIxMTA5NDkzOTkyIiwidG9rZW4iOiJjTTRDM3pwNjRLTE8rbkZBVjRDbnFVWlBOdU04aGJaS3FaSG1xZWFXbm5ZNXphbEJBOXdGMGw2N0V3YnpabnhaIiwidWluIjoiMzc1NDY4MDE3NSJ9&data=NzUYIVyoUDsINSstug9aQ6Kf4EUx-hhDegPFaPS-1RD-p_4eE02WN773yEIujclrFYtWRDkLyDa-YDtWj2bKjg&svctype=4&tempid=h5_group_info)
-[![QQ2群](https://img.shields.io/badge/QQ2群-dsh--mobile用户2群-12B7F5?logo=tencentqq)](qrcode/qqcommunity-2.png)
 
 > **一个 APK 装下完整的 AI agent：AI 能操作浏览器与手机、真实执行 bash——无需 root，无需刷机。**
 
@@ -16,7 +14,7 @@
 
 > 本项目基于 MIT 开源，欢迎二次开发，二次分发，为项目提交建议与反馈。
 > AI 生成内容与执行的操作请自行判断；实验性能力会在对应条目如实标注。
-> 下载站https://kelai141.github.io/dsh-mobile-apk/
+> 上游壳：[kelai141/dsh-mobile-apk](https://github.com/kelai141/dsh-mobile-apk)。
 
 ## 它能做什么
 
@@ -56,8 +54,7 @@
 
 ## 下载与安装
 
-最新版永远在这里：[GitHub Releases（latest）](https://github.com/kelai141/dsh-mobile-apk/releases/latest)。
-访问 GitHub 困难时，用[官方下载页](https://kelai141.github.io/dsh-mobile-apk/)（自动路由官方源与镜像加速源）。
+最新版永远在这里：[GitHub Releases（latest）](https://github.com/damemod/SovPilot/releases/latest)。
 
 | 包 | 适合 |
 |---|---|
@@ -91,7 +88,7 @@
 按应用内引导把本应用加入电池优化白名单；个别厂商的激进省电策略可能仍需手动加白。
 
 **应用出问题去哪反馈？**
-到 [issues](https://github.com/kelai141/dsh-mobile-apk/issues) 反馈，请附机型、应用版本（关于页可见）与复现步骤；也可以加文末用户群直接说。
+到 [issues](https://github.com/damemod/SovPilot/issues) 反馈，请附机型、应用版本（关于页可见）与复现步骤。
 
 **模型 API 从哪来、怎么配？**
 在设置页的模型条目里直接选择协议与思考档位，应用不内置任何模型服务。
@@ -106,42 +103,6 @@
 - **模型可见工具面**：见 [`docs/AGENTS/modules.md`](docs/AGENTS/modules.md)（以当前代码为准）。
 - **参与贡献**：见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 - **版本历史**：见 [`docs/AGENTS/changelog-archive.md`](docs/AGENTS/changelog-archive.md)（倒序，最新在最上）。
-
-## 致谢
-
-这个项目是靠社区一起做出来的。下面按代码贡献行数排序，致谢贡献最多的八位协作者（维护者本人与 AI 账号不计入；统计排除上游构建产物与 lockfile）：
-
-| # | 协作者 | 主要贡献 |
-|---|---|---|
-| 1 | [@snoworwind](https://github.com/snoworwind) | 可来源审计的 ARM64 构建链、来源链可复现性修复、快照面板层级与遮罩修复 |
-| 2 | [@cmyfqwq](https://github.com/cmyfqwq) | AI root 权限授权开关与应用级 root 授权面、root 租约清算判据改写为真绑定实证、入口拆锁落地 |
-| 3 | [@lemonhub-io](https://github.com/lemonhub-io) | 启动页与控制台 UI 重构、原生界面的设计令牌体系、应用命名与图标、版本号收编为单一来源 |
-| 4 | [@daum110715](https://github.com/daum110715) | 下载页整体改版为瑞士国际主义排印风格（网格、字阶、等宽数据） |
-| 5 | [@SinBC227](https://github.com/SinBC227) | 图片输入与视觉读图（含华为 WebView 兼容）、剪贴板桥、LaTeX 流式渲染、字体大小与沉浸式状态栏 |
-| 6 | [@adeahejshshsh](https://github.com/adeahejshshsh) | 通用设置里安卓自建项的行规与控件重做、语言跟随系统改为启动时解析 |
-| 7 | [@wen0531](https://github.com/wen0531) | 快照内 git SHELL_PATH 重定位、arm64 资产名口径、文件写入回退、预设播种修复 |
-| 8 | [@FuRongJun-1999](https://github.com/FuRongJun-1999) | 灵枢（AEIS）长期记忆框架的快照构建工具与手机端测试指引 |
-
-另外感谢最早一批通过 issue 与 PR 帮我们定位问题的成员：cdwlll、haitunlang、TACONailoong、X-SCI-TECH、Yangerwei、gr12-cmd，以及所有提交反馈与建议的用户。
-
-## 欢迎加入用户群反馈
-
-<img src="qrcode/qqcommunity-1.png" alt="dsh-mobile 用户群二维码（群号 1109493992）" width="320">
-<img src="qrcode/qqcommunity-2.png" alt="dsh-mobile 用户2群二维码（群号 1038381236）" width="320">
-
-使用问题、机型兼容、功能建议都可以在群里直接提。一群已满或无法加入时，请扫码加入二群（群号 1038381236）。
-
-## 支持我们
-
-请在个人生活有余力且经济自主的前提下进行适当的自愿赞助。
-
-- 第三方模型 API 中转站（非本开发者所属，仅作推广支持）：<https://d1api.xin/sign-up?aff=mVa0>
-- 第三方模型 API 中转站（非本开发者所属，仅作推广支持）：<https://aiapi.keniis.top/sign-up?aff=v5GFqLPO>
-
-微信赞赏与支付宝收款码：
-
-<img src="qrcode/support-wechat.png" alt="微信赞赏码" width="320">
-<img src="qrcode/support-alipay.png" alt="支付宝收款码" width="320">
 
 ## License
 

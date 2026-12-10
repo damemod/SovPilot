@@ -38,7 +38,7 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
  * 单改文件即判红，且报错点名「期望证书锚被改动」。真要换发布密钥，必须同时改常量并附
  * 已发布资产的迁移证据，那是一次单独的发布决策，不属于任何构建修复。
  */
-export const PINNED_EXPECTED_CERT_SHA256 = '1dde9d980f62b715f29c20b421063f1d3d796085adf7de7e9907dd16d845bcbd'
+export const PINNED_EXPECTED_CERT_SHA256 = 'c7ff6897edb675c4f8e192ea861bef530427b4a3986b6848aa68a2536caa83c5'
 export const EXPECTED_CERT_FIXTURE = path.join(SCRIPT_DIR, 'fixtures', 'apk-expected-cert.sha256')
 
 /** 锚文件格式：`#` 开头的注释行与空行忽略，其余**恰好一行**小写十六进制 64 位。 */
@@ -396,10 +396,10 @@ function main() {
     return fail(error.message)
   }
   if (options.help) {
-    console.log('Usage: node scripts/check-apk-signatures.mjs (--apk FILE | --dir DIR)+ --keystore FILE [--keystore-alias ALIAS] [--keystore-pass PASS] [--expected-cert FILE] [--apksigner PATH]')
+    console.log('Usage: node scripts/check-apk-signatures.mjs (--apk FILE | --dir DIR)+ [--keystore FILE | DSH_APK_KEYSTORE] [--keystore-alias ALIAS | DSH_APK_KEYSTORE_ALIAS] [--keystore-pass PASS | DSH_APK_KEYSTORE_PASS] [--expected-cert FILE] [--apksigner PATH]')
     console.log('       node scripts/check-apk-signatures.mjs --self-test        # 只跑判据自证，不接受任何产物参数')
     console.log('       node scripts/check-apk-signatures.mjs --print-expected-cert')
-    console.log('keystore 凭据没有默认值：--keystore-alias/--keystore-pass，或环境变量 ' +
+    console.log('keystore 路径：--keystore 或环境变量 DSH_APK_KEYSTORE；凭据没有默认值：--keystore-alias/--keystore-pass，或环境变量 ' +
       KEYSTORE_CREDENTIAL_ENV.alias + '/' + KEYSTORE_CREDENTIAL_ENV.pass + '；两者都缺席即判红（issue #1031）')
     return
   }
@@ -423,7 +423,10 @@ function main() {
     return fail('期望证书锚不可用，拒绝在「没有独立锚」的状态下核验签名')
   }
   const expectedCertificateSha256 = anchor.digest
-  if (!options.keystore) return fail('--keystore is required for APK verification')
+  // keystore 路径可由 DSH_APK_KEYSTORE 提供（云端从 Secret 还原到临时文件后统一注入），
+  // 仍以显式 --keystore 优先；两者都没有才是用法错误。
+  const keystorePath = options.keystore ?? process.env.DSH_APK_KEYSTORE
+  if (!keystorePath) return fail('--keystore (or DSH_APK_KEYSTORE) is required for APK verification')
   /**
    * keystore 现算只作交叉核对：它证明「仓库这把钥匙仍是已发布身份」，替代不了锚。
    * issue #1031（后半）：凭据缺席是**用法错误**（调用方没声明），与「钥匙读不出来」分开报，
@@ -433,7 +436,7 @@ function main() {
   const credentials = resolveKeystoreCredentials({ alias: options.keystoreAlias, pass: options.keystorePass })
   if (!credentials.ok) return fail(describeMissingKeystoreCredentials(credentials.missing))
   let keystoreCertificateSha256
-  try { keystoreCertificateSha256 = readKeystoreCertificate(options.keystore, { alias: credentials.alias, pass: credentials.pass }) }
+  try { keystoreCertificateSha256 = readKeystoreCertificate(keystorePath, { alias: credentials.alias, pass: credentials.pass }) }
   catch (error) { return fail(error.message) }
   const crossCheck = crossCheckKeystore({ anchorDigest: expectedCertificateSha256, keystoreDigest: keystoreCertificateSha256 })
   if (!crossCheck.ok) return fail(crossCheck.detail)

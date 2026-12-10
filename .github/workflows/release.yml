@@ -161,6 +161,14 @@ jobs:
     env:
       DSH_APK_DIR: ${{ github.workspace }}
       ANDROID_USER_HOME: ${{ github.workspace }}/.android-home
+      # 自有发布签名：KS_* 供 gradle 选密钥；DSH_APK_KEYSTORE* 供验签门禁读同一把。
+      KS_STORE_FILE: ${{ github.workspace }}/.deploy-tmp/signing/release.jks
+      KS_ALIAS: ${{ secrets.KS_ALIAS }}
+      KS_PASS: ${{ secrets.KS_PASS }}
+      KS_KEY_PASS: ${{ secrets.KS_KEY_PASS }}
+      DSH_APK_KEYSTORE: ${{ github.workspace }}/.deploy-tmp/signing/release.jks
+      DSH_APK_KEYSTORE_ALIAS: ${{ secrets.KS_ALIAS }}
+      DSH_APK_KEYSTORE_PASS: ${{ secrets.KS_PASS }}
     steps:
       # LFS 流量治理（0.14.5）：本 job **完全不需要** LFS 底座。
       #   取证：scripts/build-apk-013.ps1:252 只消费 `.deploy-tmp/snapshot-013/<abi>/snapshot.tar.xz`
@@ -320,6 +328,16 @@ jobs:
       # 单 pass 注入（@dsh-android + vendor 外部插件 + 权威 patch，--all-profiles）、产物面门禁、
       # 双 ABI 打包，以及 -ExportSnapshots 的「注入后快照 == APK 内嵌快照」一致性校验。
       # 手搓版缺降级与注入 ⇒ check-inject-completeness 如实判红（真实 run 36356397292）。
+      - name: 还原自有发布签名 keystore（来自 Secret，打包前）
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+        run: |
+          set -euo pipefail
+          [ -n "$KS_B64" ] || { echo "::error::KS_B64 secret 缺失，无法用发布密钥签名"; exit 1; }
+          mkdir -p .deploy-tmp/signing
+          printf '%s' "$KS_B64" | base64 --decode > "$KS_STORE_FILE"
+          ls -l "$KS_STORE_FILE"
       - name: 本地链全量（语法降级 + 注入 + 门禁 + 双 ABI 打包 + 注入后快照导出）
         shell: bash
         run: |
@@ -336,14 +354,12 @@ jobs:
           done
           count=$(find plugins -maxdepth 1 -name '*.tgz' | wc -l)
           [ "$count" -eq 3 ] || { echo "::error::子仓 tgz 必须恰好 3 件"; exit 1; }
-      - name: 准备固定签名 keystore（与历史发布同一把）
-        # 注意：这一步**不是**隔离措施。签名密钥是仓库文件 `keystore/debug.keystore`，
-        # 从 checkout 那一刻起任何脚本都能读到（Gradle 在 app/build.gradle.kts:50 直接 pin 它）。
-        # 这里只是按 issue #735 的 B 方案，把这次**多余拷贝**推到构建与依赖安装之后，
-        # 减少一份密钥材料在盘上的存活时间；完整隔离需要 A（受保护 Environment + 独立签名作业）。
+      - name: 准备自有发布签名 keystore（来自 Secret）
+        # 自有发布密钥由 Secret 还原到 .deploy-tmp/signing（见下方还原步骤），不进 git。
+        # 这里按 issue #735 的 B 方案把多余拷贝推到构建与依赖安装之后，减少密钥在盘上的存活时间。
         run: |
           mkdir -p "$ANDROID_USER_HOME/.android"
-          cp keystore/debug.keystore "$ANDROID_USER_HOME/.android/debug.keystore"
+          cp "$KS_STORE_FILE" "$ANDROID_USER_HOME/.android/debug.keystore"
           ls -l "$ANDROID_USER_HOME/.android/debug.keystore"
       - name: 归集发布资产（APK + 注入后快照 + 子仓 tgz）
         shell: bash

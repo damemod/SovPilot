@@ -107,7 +107,7 @@ test('an explicit keystore option cannot silently disable identity verification 
 test('APK verification rejects an omitted keystore before looking for apksigner', () => {
   const result = spawnSync(process.execPath, [fileURLToPath(new URL('./check-apk-signatures.mjs', import.meta.url)), '--apk', 'final.apk'], { encoding: 'utf8' })
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /--keystore is required for APK verification/)
+  assert.match(result.stderr, /--keystore \(or DSH_APK_KEYSTORE\) is required for APK verification/)
   assert.doesNotMatch(result.stderr, /apksigner not found/)
 })
 
@@ -127,7 +127,7 @@ test('Gradle debug and release variants explicitly use the all-schemes signing c
 
 test('锚文件里的摘要必须等于已 pin 的不变量常量', () => {
   assert.match(PINNED_EXPECTED_CERT_SHA256, /^[0-9a-f]{64}$/)
-  assert.equal(PINNED_EXPECTED_CERT_SHA256, '1dde9d980f62b715f29c20b421063f1d3d796085adf7de7e9907dd16d845bcbd')
+  assert.equal(PINNED_EXPECTED_CERT_SHA256, 'c7ff6897edb675c4f8e192ea861bef530427b4a3986b6848aa68a2536caa83c5')
   const anchor = loadCertificateAnchor()
   assert.equal(anchor.ok, true, anchor.problems.join(' '))
   assert.equal(anchor.digest, PINNED_EXPECTED_CERT_SHA256)
@@ -219,16 +219,19 @@ test('CLI 负控：--expected-cert 指向不存在的文件 -> exit 1（锚缺�
   assert.match(result.stderr, /锚文件缺失或不可读/)
 })
 
-test('CLI 放行例：默认锚可用时不会因锚判红（只在缺 apksigner 处止步）', () => {
-  // 本机/CI 净检出通常没有 Android SDK：那条红是环境面，不是锚面 —— 用它证明锚这一关确实过了。
-  const result = spawnSync(process.execPath, [
+test('CLI 放行例：默认锚可用（--print-expected-cert 输出不变量且不判红）', () => {
+  // 签名身份已迁移到自有发布密钥，且该密钥只由 CI Secret 注入临时文件、不进仓库。
+  // 因此仓库里不再有「与锚同身份的 keystore」，旧的「debug keystore 配默认锚应放行」
+  // 假设已随迁移失效——那把公开调试钥匙配新锚本就该被交叉核对判红。
+  // 锚可用性改由 --print-expected-cert 直证；「锚与 keystore 同身份则放行」由上面的
+  // crossCheckKeystore 单测覆盖，两条合起来等价于原测试的判据意图。
+  const printed = spawnSync(process.execPath, [
     fileURLToPath(new URL('./check-apk-signatures.mjs', import.meta.url)),
-    '--apk', 'final.apk', '--keystore', 'keystore/debug.keystore', '--keystore-alias', 'androiddebugkey',
-    '--keystore-pass', 'android', '--apksigner', join(tmpdir(), 'no-such-apksigner-xyz'),
+    '--print-expected-cert',
   ], { encoding: 'utf8' })
-  assert.equal(result.status, 1)
-  assert.doesNotMatch(result.stderr, /期望证书锚/)
-  assert.match(result.stderr, /apksigner not found/)
+  assert.equal(printed.status, 0)
+  assert.equal(printed.stdout.trim(), PINNED_EXPECTED_CERT_SHA256)
+  assert.doesNotMatch(printed.stderr, /期望证书锚/)
 })
 
 // ─── keystore alias/口令不再有默认值（issue #1031 的后半）─────────────────────────
