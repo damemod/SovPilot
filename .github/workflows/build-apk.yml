@@ -167,6 +167,34 @@ jobs:
           test "$(rustup run "$RUST_TOOLCHAIN" rustc --version | awk '{print $2}')" = "$RUST_TOOLCHAIN" \
             || { echo "::error::rustc 版本不符"; exit 1; }
 
+      # 与 build-apk-debug-{arm64,x86_64}.yml / release.yml 同一条 Linux 环境前提：
+      # targetSdk >= 29 的 app 进程只能 execve apk_data_file（nativeLibraryDir），
+      # 数据目录里的 glibc loader 一律 EACCES。build-apk.mjs 在缺 loader 目录时只会
+      # 记一行警告就继续，曾据此产出「签名正常但 Linux 环境永远起不来」的 APK。
+      # 这条链也必须下载并校验 loader、导出 DSH_NATIVE_LINUX_LOADER_DIR，并在产物复核时
+      # 用 check-native-linux-loader --require 强制断言，坏包不得出仓。
+      - name: 下载并校验 Bionilux loader ${abi}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ABI: ${{ matrix.abi }}
+          BIONILUX_TAG: v0.10.10
+          BIONILUX_LOADER_SHA256_ARM64: bc92819f6d3da88c66d1220117f2f6277fc62b59731231b80aa9a65f8c3a1d4d
+          BIONILUX_LOADER_SHA256_X86_64: c8438e4fde1934e61c88311633f00949ff645d5c04cdb8671fa3d78164d2f307
+        run: |
+          set -euo pipefail
+          case "$ABI" in
+            arm64)   asset=bionilux-loader-aarch64.so; expected="$BIONILUX_LOADER_SHA256_ARM64" ;;
+            x86_64)  asset=bionilux-loader-x86_64.so;  expected="$BIONILUX_LOADER_SHA256_X86_64" ;;
+            *) echo "::error::未知 ABI: $ABI"; exit 1 ;;
+          esac
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::loader 摘要格式非法"; exit 1; }
+          loader_dir=$(mktemp -d "$RUNNER_TEMP/dsh-bionilux-loader.XXXXXX")
+          gh release download "$BIONILUX_TAG" --repo kelai141/dsh-bionilux --dir "$loader_dir" --pattern "$asset"
+          printf '%s  %s\n' "$expected" "$asset" | (cd "$loader_dir" && sha256sum --check --strict -)
+          node scripts/check-native-linux-loader.mjs --source "$loader_dir" --abi "$ABI"
+          echo "DSH_NATIVE_LINUX_LOADER_DIR=$loader_dir" >> "$GITHUB_ENV"
+
       - name: 设置开发预览安装号
         if: ${{ inputs.version_code != '' }}
         shell: bash
@@ -236,13 +264,18 @@ jobs:
           set -euo pipefail
           node scripts/build-apk.mjs --abi "$ABI" --suffix "$SUFFIX"
 
-      - name: 上传前复核最终 APK 签名
+      - name: 上传前复核最终 APK 签名与 loader
         shell: bash
+        env:
+          ABI: ${{ matrix.abi }}
         run: |
           set -euo pipefail
           node scripts/check-apk-signatures.mjs --self-test
           mapfile -t apks < <(find out -type f -name '*.apk' | sort)
           [ "${#apks[@]}" -eq 1 ] || { echo "::error::当前 ABI 产物数不是 1: ${#apks[@]}"; exit 1; }
+          # 缺 loader 的 APK 在 targetSdk>=29 的 app 域里无法 execve glibc loader，
+          # Linux 环境必然 EACCES。产物门禁必须 --require：缺件即判红，不出包。
+          node scripts/check-native-linux-loader.mjs --apk "${apks[0]}" --abi "$ABI" --require
           # 凭据与 keystore 路径由 job 级 env 注入（自有发布密钥，来自 Secrets），门禁不再用公开 debug 凭据。
           node scripts/check-apk-signatures.mjs --apk "${apks[0]}"
 
