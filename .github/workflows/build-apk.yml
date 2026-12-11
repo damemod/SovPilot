@@ -139,6 +139,32 @@ jobs:
         uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
 
+      # 原生 JNI 构建 (native/phone-control-core 等) 的门禁精确钉住 NDK 27.0.12077973
+      # 与 rustc 1.99.0，且不会自动安装：ubuntu-latest 镜像自带的版本会随镜像升级漂移
+      # (2026-12-11 实测自带 27.3.13750724 → resolveNdk 判红)。这里按钉值显式装齐工具链，
+      # 不改代码里的版本断言，保持产物可复现；缺任一即当场判红，不拖到出包之后。
+      - name: 安装原生 JNI 工具链（NDK/rustc 精确钉版）
+        shell: bash
+        env:
+          ANDROID_NDK_VERSION: '27.0.12077973'
+          RUST_TOOLCHAIN: '1.99.0'
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdk" ]; then
+            echo "::error::sdkmanager 不存在: $sdk"; exit 1
+          fi
+          yes | sudo "$sdk" "ndk;$ANDROID_NDK_VERSION" >/dev/null 2>&1
+          ndk="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          test -f "$ndk/source.properties" || { echo "::error::NDK 安装失败: $ndk"; exit 1; }
+          grep -q "Pkg.Revision = $ANDROID_NDK_VERSION" "$ndk/source.properties" \
+            || { echo "::error::NDK 版本不符: $(grep Pkg.Revision "$ndk/source.properties")"; exit 1; }
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup target add --toolchain "$RUST_TOOLCHAIN" aarch64-linux-android x86_64-linux-android
+          test "$(rustup run "$RUST_TOOLCHAIN" rustc --version | awk '{print $2}')" = "$RUST_TOOLCHAIN" \
+            || { echo "::error::rustc 版本不符"; exit 1; }
+
       - name: 设置开发预览安装号
         if: ${{ inputs.version_code != '' }}
         shell: bash
