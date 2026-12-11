@@ -649,12 +649,21 @@ for (const plugin of plugins.sort()) {
     : ['vitest', 'run', '--root', join(PLUGIN_DIR, plugin), ...files.map((f) => f.slice(join(PLUGIN_DIR, plugin).length + 1))]
   const bin = usesNodeTest ? process.execPath : (process.platform === 'win32' ? 'npx.cmd' : 'npx')
   console.log('RUN   ' + plugin + '（' + (usesNodeTest ? 'node:test' : 'vitest') + '）')
-  const r2 = runCommand(bin, spawnArgs, { cwd: join(PLUGIN_DIR, plugin), encoding: 'utf8' })
-  const out2 = (r2.stdout ?? '') + (r2.stderr ?? '')
-  // 通过数：node:test spec 报 'ℹ pass N'；vitest 报 'Tests N passed'。两者都接受，任一为 0 判红。
+  let r2 = runCommand(bin, spawnArgs, { cwd: join(PLUGIN_DIR, plugin), encoding: 'utf8' })
+  let out2 = (r2.stdout ?? '') + (r2.stderr ?? '')
   // 通过数：node:test spec 报 'ℹ pass N'；vitest 报 'Tests N passed'；Node 20 TAP 报 '# pass N'。
+  const passOf = (text) => Number((/^ℹ pass (\d+)/m.exec(text) ?? /Tests\s+(\d+) passed/m.exec(text) ?? /# pass (\d+)/m.exec(text))?.[1] ?? '0')
+  // CI（2026-12-10 run 48659480613 / arm64）实测：同一份 dsh-session-delete，x86_64 真跑 106 项，
+  // arm64 那次 runner 一行 spec 都没吐、exit 0、pass=0 —— 上面那批重门禁之后 node:test 的已知偶发空报告。
+  // 只对「exit 0 但 0 通过」这一种假绿形态补一次即时重跑：真全 skip 仍会二次 0 而判红，
+  // 真失败（status!=0 / fail>0）根本不进重试分支，判据强度不变。这里是 runner 层重试，不改被测代码。
+  if (r2.status === 0 && passOf(stripAnsi(out2)) === 0) {
+    console.log('RETRY ' + plugin + '（runner 空报告：exit 0 但 0 通过；即时重跑一次，仍 0 则判红）')
+    r2 = runCommand(bin, spawnArgs, { cwd: join(PLUGIN_DIR, plugin), encoding: 'utf8' })
+    out2 = (r2.stdout ?? '') + (r2.stderr ?? '')
+  }
   const plain2 = stripAnsi(out2)
-  const passN2 = Number((/^ℹ pass (\d+)/m.exec(plain2) ?? /Tests\s+(\d+) passed/m.exec(plain2) ?? /# pass (\d+)/m.exec(plain2))?.[1] ?? '0')
+  const passN2 = passOf(plain2)
   // 失败数：必须锚定字段本身，不能用裸 /(\d+) failed/ —— 它会命中 'cancelled 0' 之类无关行的
   // 相邻数字，或把 'ℹ fail 0' 里的 0 与别处的数字混起来（首次跑本门禁实测到该误判）。
   const failN2 = Number(/^ℹ fail (\d+)/m.exec(plain2)?.[1] ?? /^\s*(\d+) failed/m.exec(plain2)?.[1] ?? '0')

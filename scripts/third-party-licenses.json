@@ -50,6 +50,7 @@
     "libnghttp2": "MIT",
     "libnghttp3": "MIT",
     "libngtcp2": "MIT",
+    "libpixman": "MIT",
     "libprotobuf": "BSD-3-Clause",
     "libsmartcols": "LGPL-2.1+",
     "libsodium": "ISC",
