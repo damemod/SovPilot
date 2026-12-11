@@ -154,7 +154,9 @@ jobs:
           if [ ! -x "$sdk" ]; then
             echo "::error::sdkmanager 不存在: $sdk"; exit 1
           fi
-          yes | sudo "$sdk" "ndk;$ANDROID_NDK_VERSION" >/dev/null 2>&1
+          # yes 在 sdkmanager 退出后会收到 SIGPIPE；pipefail 下不能让它误判整步失败。
+          # 安装是否真的成功由下面 source.properties 的存在性 + 版本核对来验收，不放宽判据。
+          yes | sudo "$sdk" "ndk;$ANDROID_NDK_VERSION" >/dev/null 2>&1 || true
           ndk="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
           test -f "$ndk/source.properties" || { echo "::error::NDK 安装失败: $ndk"; exit 1; }
           grep -q "Pkg.Revision = $ANDROID_NDK_VERSION" "$ndk/source.properties" \
