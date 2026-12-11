@@ -267,7 +267,10 @@ export function assembleApk(options, runner = spawnSync) {
   // 把验签挪进终端阶段（拷贝之前）后，「交付目录里的 APK 都是验过的」由构造保证，
   // 不再依赖调用方记得在哪一步调门禁。调用方的 --dir 复扫保留（它还能兜住陈旧文件）。
   if (verifySignatures) {
-    const keystorePath = options.keystore ?? join(SCRIPT_DIR, '..', 'keystore', 'debug.keystore')
+    // 与 verifyApks/凭据解析同源：显式 --keystore > DSH_APK_KEYSTORE > 仓库 debug keystore。
+    // 此前这里漏读环境，CI 用发布密钥凭据（DSH_APK_KEYSTORE_ALIAS/PASS）却配仓库 debug 路径，
+    // keytool 导证书必然失败——已签出的合法 APK 被误判。凭据/锚判据不变，只对齐路径来源。
+    const keystorePath = options.keystore ?? process.env.DSH_APK_KEYSTORE ?? join(SCRIPT_DIR, '..', 'keystore', 'debug.keystore')
     verifyApks({
       files: [builtApk],
       keystore: keystorePath,
